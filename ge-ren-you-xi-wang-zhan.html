@@ -306,7 +306,10 @@ background:rgba(185,28,63,.18); padding:12px 16px; font-weight:700; font-size:15
 .result{ display:none; margin-top:28px; border-top:3px dashed var(--line); padding-top:24px;}
 .result.show{ display:block;}
 .result h3{ font-family:var(--pixel); font-weight:400; font-size:23px; letter-spacing:1px; margin:0 0 4px; color:var(--green);}
+.result.failed h3{ color:var(--red);}
 .result p{ color:var(--muted); margin:0 0 14px; font-size:15px;}
+.result .fallback{ display:none;}
+.result.failed .fallback{ display:block;}
 #summary{ min-height:230px; font-size:14.5px; background:#07071f;}
 .result-btns{ display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;}
 .copied{ color:var(--green); font-weight:900; font-size:15px; align-self:center; min-height:24px;}
@@ -644,7 +647,7 @@ animation:tickerMove 26s linear infinite;
 <!-- ============ 試玩回饋 ============ -->
 <section id="feedback">
 <div class="sec-head"><span class="no">02</span><h2>試玩回饋表</h2></div>
-<p class="sec-lead">玩過《惡魔賭局》嗎？花兩分鐘告訴我你的感受。填完後會產生一份回饋摘要，複製貼上傳給我就好。</p>
+<p class="sec-lead">玩過《惡魔賭局》嗎？花兩分鐘告訴我你的感受。填完按「送出回饋」，就會自動寄到我的電郵，唔使再複製貼上。</p>
 
 <div class="form-shell">
 <p class="form-intro">標有 <strong>＊</strong> 的是必填。沒有標準答案——<strong>覺得悶、覺得難、覺得節奏慢，都請直接說</strong>，那正是我最需要知道的。</p>
@@ -794,20 +797,22 @@ animation:tickerMove 26s linear infinite;
 <p class="form-error" id="form-error" role="alert"></p>
 
 <div class="submit-row">
-<button class="btn btn-gold" type="submit">產生回饋摘要</button>
-<span class="submit-note">此頁不會儲存或傳送你的填寫內容；摘要產生後請複製貼上，經 itch.io 留言或訊息傳給我。正式版將接上 Google 表單自動收集。</span>
+<button class="btn btn-gold" type="submit" id="submit-btn">送出回饋</button>
+<span class="submit-note">按送出後，回饋會自動寄到 Nelson 的電郵，你唔使開電郵程式、唔使複製貼上。</span>
 </div>
 </form>
 
 <div class="result" id="result" aria-live="polite">
-<h3>✓ 回饋摘要已產生，謝謝你！</h3>
-<p>複製以下內容，貼到 itch.io 留言區、電郵至 <a href="mailto:Nelson15180328@gmail.com">Nelson15180328@gmail.com</a>，或在 X 私訊 <a href="https://x.com/MrTranquil62848" target="_blank" rel="noopener noreferrer">@MrTranquil62848</a> 給我即可。</p>
-<label class="q-label" for="summary" style="font-size:16px">回饋摘要</label>
+<h3 id="result-title">✓ 收到啦，多謝你！</h3>
+<p id="result-text">真心感謝你花時間試玩《惡魔賭局》，還認真寫下回饋。你的意見已自動寄到 Nelson 的電郵，每一份他都會認真看，並用來改進下一版。希望下一版能讓你玩得更開心——夢境見！</p>
+<div class="fallback">
+<label class="q-label" for="summary" style="font-size:16px">回饋摘要（後備）</label>
 <textarea id="summary" readonly></textarea>
 <div class="result-btns">
 <button class="btn btn-red" type="button" id="copy-btn">複製摘要</button>
 <button class="btn btn-ghost" type="button" id="download-btn">下載.txt</button>
 <span class="copied" id="copied-msg"></span>
+</div>
 </div>
 </div>
 </div>
@@ -904,8 +909,12 @@ var fill = document.getElementById("progress-fill");
 var progressLabel = document.getElementById("progress-label");
 var errorBox = document.getElementById("form-error");
 var resultBox = document.getElementById("result");
+var resultTitle = document.getElementById("result-title");
+var resultText = document.getElementById("result-text");
 var summaryEl = document.getElementById("summary");
 var copiedMsg = document.getElementById("copied-msg");
+var submitBtn = document.getElementById("submit-btn");
+var sending = false, sent = false;
 
 function valueOf(name){
 var el = form.elements[name];
@@ -932,12 +941,18 @@ return done;
 form.addEventListener("change", function(e){
 var name = e.target.name;
 if (name && blockOf(name)) blockOf(name).classList.remove("missing");
+if (sent && !sending) {
+sent = false;
+submitBtn.disabled = false;
+submitBtn.textContent = "送出回饋";
+}
 updateProgress();
 });
 updateProgress();
 
 form.addEventListener("submit", function(e){
 e.preventDefault();
+if (sending) return;
 var missing = required.filter(function(name){ return!valueOf(name);});
 required.forEach(function(name){
 var b = blockOf(name);
@@ -954,7 +969,7 @@ return;
 errorBox.classList.remove("show");
 
 var rows = [
-"",
+"《惡魔賭局》試玩回饋",
 "遊玩時間：" + valueOf("duration"),
 "本輪結果：" + valueOf("result"),
 "難度評分：" + valueOf("difficulty"),
@@ -968,11 +983,69 @@ if (valueOf("contract")) rows.push("所選契約：" + valueOf("contract"));
 if (valueOf("device")) rows.push("遊玩裝置：" + valueOf("device"));
 if (valueOf("comment")) rows.push("自由意見：" + valueOf("comment"));
 if (valueOf("nickname")) rows.push("稱呼：" + valueOf("nickname"));
-
 summaryEl.value = rows.join("\n");
 copiedMsg.textContent = "";
+
+var payload = {
+_subject: "《惡魔賭局》試玩回饋" + (valueOf("nickname")? " — " + valueOf("nickname"): ""),
+_template: "table",
+_honey: "",
+name: valueOf("nickname") || "匿名試玩者",
+"遊玩時間": valueOf("duration"),
+"本輪結果": valueOf("result"),
+"難度評分": valueOf("difficulty"),
+"最好玩的部分": valueOf("best"),
+"最悶的部分": valueOf("boring"),
+"遊戲節奏": valueOf("pace"),
+"音樂評分": valueOf("music"),
+"會否再玩一輪": valueOf("replay"),
+"所選契約": valueOf("contract") || "（未填）",
+"遊玩裝置": valueOf("device") || "（未填）",
+"自由意見": valueOf("comment") || "（未填）",
+"稱呼": valueOf("nickname") || "（未填）",
+message: summaryEl.value
+};
+
+sending = true;
+sent = false;
+submitBtn.disabled = true;
+submitBtn.textContent = "傳送中…請稍等";
+resultBox.classList.remove("show", "failed");
+
+var controller = ("AbortController" in window)? new AbortController(): null;
+var timer = controller? setTimeout(function(){ controller.abort();}, 15000): null;
+
+fetch("https://formsubmit.co/ajax/Nelson15180328@gmail.com", {
+method: "POST",
+headers: { "Content-Type": "application/json", "Accept": "application/json"},
+body: JSON.stringify(payload),
+signal: controller? controller.signal: undefined
+}).then(function(res){
+return res.json().catch(function(){ return {};}).then(function(data){
+var ok = res.ok && (data.success === true || data.success === "true");
+if (!ok) throw new Error("send failed");
+});
+}).then(function(){
+sending = false;
+sent = true;
+submitBtn.disabled = true;
+submitBtn.textContent = "已送出 ✓";
+resultTitle.textContent = "✓ 收到啦，多謝你！";
+resultText.textContent = "真心感謝你花時間試玩《惡魔賭局》，還認真寫下回饋。你的意見已自動寄到 Nelson 的電郵，每一份他都會認真看，並用來改進下一版。希望下一版能讓你玩得更開心——夢境見！";
+resultBox.classList.remove("failed");
 resultBox.classList.add("show");
 resultBox.scrollIntoView({ behavior:"smooth", block:"center"});
+}).catch(function(){
+sending = false;
+submitBtn.disabled = false;
+submitBtn.textContent = "再試一次送出";
+resultTitle.textContent = "傳送失敗，唔好意思";
+resultText.innerHTML = "自動傳送暫時失敗，你可以按上面「再試一次送出」，或者複製以下摘要，貼到 itch.io 留言區，或在 X 私訊 <a href=\"https://x.com/MrTranquil62848\" target=\"_blank\" rel=\"noopener noreferrer\">@MrTranquil62848</a> 給我。謝謝你！";
+resultBox.classList.add("show", "failed");
+resultBox.scrollIntoView({ behavior:"smooth", block:"center"});
+}).then(function(){
+if (timer) clearTimeout(timer);
+});
 });
 
 document.getElementById("copy-btn").addEventListener("click", function(){
