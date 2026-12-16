@@ -647,7 +647,7 @@ animation:tickerMove 26s linear infinite;
 <!-- ============ 試玩回饋 ============ -->
 <section id="feedback">
 <div class="sec-head"><span class="no">02</span><h2>試玩回饋表</h2></div>
-<p class="sec-lead">玩過《惡魔賭局》嗎？花兩分鐘告訴我你的感受。填完按「送出回饋」，就會自動寄到我的電郵，唔使再複製貼上。</p>
+<p class="sec-lead">玩過《惡魔賭局》嗎？花兩分鐘告訴我你的感受。填完按「送出回饋」，就會自動發送，唔使再複製貼上。</p>
 
 <div class="form-shell">
 <p class="form-intro">標有 <strong>＊</strong> 的是必填。沒有標準答案——<strong>覺得悶、覺得難、覺得節奏慢，都請直接說</strong>，那正是我最需要知道的。</p>
@@ -798,13 +798,13 @@ animation:tickerMove 26s linear infinite;
 
 <div class="submit-row">
 <button class="btn btn-gold" type="submit" id="submit-btn">送出回饋</button>
-<span class="submit-note">按送出後，回饋會自動寄到 Nelson 的電郵，你唔使開電郵程式、唔使複製貼上。</span>
+<span class="submit-note">按送出後就會自動發送，你唔使開電郵程式、唔使複製貼上。</span>
 </div>
 </form>
 
 <div class="result" id="result" aria-live="polite">
-<h3 id="result-title">✓ 收到啦，多謝你！</h3>
-<p id="result-text">真心感謝你花時間試玩《惡魔賭局》，還認真寫下回饋。你的意見已自動寄到 Nelson 的電郵，每一份他都會認真看，並用來改進下一版。希望下一版能讓你玩得更開心——夢境見！</p>
+<h3 id="result-title">✓ 已完成發送，多謝你！</h3>
+<p id="result-text">真心感謝你花時間試玩《惡魔賭局》，還認真寫下回饋。你的意見已經收到，每一份 Nelson 都會認真看，並用來改進下一版。希望下一版能讓你玩得更開心——夢境見！</p>
 <div class="fallback">
 <label class="q-label" for="summary" style="font-size:16px">回饋摘要（後備）</label>
 <textarea id="summary" readonly></textarea>
@@ -988,8 +988,6 @@ copiedMsg.textContent = "";
 
 var payload = {
 _subject: "《惡魔賭局》試玩回饋" + (valueOf("nickname")? " — " + valueOf("nickname"): ""),
-_template: "table",
-_honey: "",
 name: valueOf("nickname") || "匿名試玩者",
 "遊玩時間": valueOf("duration"),
 "本輪結果": valueOf("result"),
@@ -1003,7 +1001,7 @@ name: valueOf("nickname") || "匿名試玩者",
 "遊玩裝置": valueOf("device") || "（未填）",
 "自由意見": valueOf("comment") || "（未填）",
 "稱呼": valueOf("nickname") || "（未填）",
-message: summaryEl.value
+"完整摘要": summaryEl.value
 };
 
 sending = true;
@@ -1015,23 +1013,23 @@ resultBox.classList.remove("show", "failed");
 var controller = ("AbortController" in window)? new AbortController(): null;
 var timer = controller? setTimeout(function(){ controller.abort();}, 15000): null;
 
-fetch("https://formsubmit.co/ajax/Nelson15180328@gmail.com", {
+fetch("https://formspree.io/f/maejbozk", {
 method: "POST",
 headers: { "Content-Type": "application/json", "Accept": "application/json"},
 body: JSON.stringify(payload),
 signal: controller? controller.signal: undefined
 }).then(function(res){
 return res.json().catch(function(){ return {};}).then(function(data){
-var ok = res.ok && (data.success === true || data.success === "true");
+var ok = res.ok && data.ok !== false;
 if (!ok) throw new Error("send failed");
 });
 }).then(function(){
 sending = false;
 sent = true;
 submitBtn.disabled = true;
-submitBtn.textContent = "已送出 ✓";
-resultTitle.textContent = "✓ 收到啦，多謝你！";
-resultText.textContent = "真心感謝你花時間試玩《惡魔賭局》，還認真寫下回饋。你的意見已自動寄到 Nelson 的電郵，每一份他都會認真看，並用來改進下一版。希望下一版能讓你玩得更開心——夢境見！";
+submitBtn.textContent = "已完成發送 ✓";
+resultTitle.textContent = "✓ 已完成發送，多謝你！";
+resultText.textContent = "真心感謝你花時間試玩《惡魔賭局》，還認真寫下回饋。你的意見已經收到，每一份 Nelson 都會認真看，並用來改進下一版。希望下一版能讓你玩得更開心——夢境見！";
 resultBox.classList.remove("failed");
 resultBox.classList.add("show");
 resultBox.scrollIntoView({ behavior:"smooth", block:"center"});
